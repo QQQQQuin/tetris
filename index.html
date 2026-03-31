@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris</title>
+
+    <style>
+        body{
+            background-color: black;
+            color: white;
+        }
+        #board {
+            white-space: pre; /* Preserve spaces */
+            font-size: 16px; /* Adjust font size */
+            line-height: 1.5; /* Adjust line spacing */
+            text-align: left;
+        }
+        .container{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gameBtn{
+            margin: 10px;
+            font-family: "monospace";
+            font-size: 30px;
+            width: 72px;
+        }
+        .spaceHolder{
+            width: 100px;
+            height: 60px;
+        }
+
+        .mask{
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: aqua;
+            opacity: 0.8;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mask.active{
+            display: flex;
+        }
+
+        #restart{
+            margin: 10px;
+            font-family: "monospace";
+            font-size: 30px;
+            opacity: 1.25;
+        }
+        .container1{
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hold_panel, .next_panel{
+            display: block;
+            text-align: center;
+            width:200px;
+            top:0px;
+            font-size: 20px;
+        }
+
+        #main{
+            display: flex;
+            justify-content: center;
+        }
+
+        #hold, #next{
+            white-space: pre; /* Preserve spaces */
+            font-size: 16px; /* Adjust font size */
+            line-height: 1.5; /* Adjust line spacing */
+        }
+    </style>
+</head>
+<body>
+    <div class="container1">
+        <button id="pause">Pause</button>
+        <div id="score">SCORE 0</div>
+    </div>
+    <div class="main_container" id="main" style="width:100%">
+        <div class="hold_panel">Hold<br/>
+            <div id="hold"></div>
+        </div>
+        <div class="board" id="board"></div>
+        <div class="next_panel">Next<br/>
+            <div id="next"></div>
+        </div>
+    </div>
+    <br/>
+    <div class="container">
+        <button class="gameBtn" id="left">←</button>
+        <button class="gameBtn" id="right">→</button>
+        <button class="gameBtn" id="r_counter">↶</button>
+        <button class="gameBtn" id="r_clockwise">↷</button>
+    </div>
+    <div class="container">
+        <button class="gameBtn" id="down">↓</button>
+        <div class="gameBtn spaceHolder"></div>
+    </div>
+    
+    <div class="mask" id="mask">
+        <button id="restart">Restart</button>
+    </div>
+    
+    <script>
+        const board = document.getElementById("board");
+        const pause = document.getElementById("pause");
+        const left = document.getElementById("left");
+        const right = document.getElementById("right");
+        const r_counter = document.getElementById("r_counter");
+        const r_clockwise = document.getElementById("r_clockwise");
+        const down = document.getElementById("down");
+        const mask = document.getElementById("mask");
+        const restartBtn = document.getElementById("restart");
+        const scoreDiv = document.getElementById("score");
+
+        const holdUI = document.getElementById("hold");
+        const nextUI = document.getElementById("next");
+
+        let a = new Array(21).fill().map(() => new Array(10).fill(0));
+        a.push(new Array(10).fill(9));
+
+        // a[0][1]=1
+        // a[1][1]=1
+        // a[2][1]=1
+        // a[3][1]=1
+
+        // I, J, L, O, S, T, Z
+        const tetrominoes = {
+            "I":{
+                0:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+                1:[[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],
+                2:[[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],
+                3:[[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]],
+                side: 4
+            },
+            "J":{
+                0:[[2,0,0],[2,2,2],[0,0,0]],
+                1:[[0,2,2],[0,2,0],[0,2,0]],
+                2:[[0,0,0],[2,2,2],[0,0,2]],
+                3:[[0,2,0],[0,2,0],[2,2,0]],
+                side: 3
+            },
+            "L":{
+                0:[[0,0,3],[3,3,3],[0,0,0]],
+                1:[[0,3,0],[0,3,0],[0,3,3]],
+                2:[[0,0,0],[3,3,3],[3,0,0]],
+                3:[[3,3,0],[0,3,0],[0,3,0]],
+                side: 3
+            },
+            "O":{
+                0:[[4,4],[4,4]],
+                1:[[4,4],[4,4]],
+                2:[[4,4],[4,4]],
+                3:[[4,4],[4,4]],
+                side: 2
+            },
+            "S":{
+                0:[[0,5,5],[5,5,0],[0,0,0]],
+                1:[[0,5,0],[0,5,5],[0,0,5]],
+                2:[[0,0,0],[0,5,5],[5,5,0]],
+                3:[[5,0,0],[5,5,0],[0,5,0]],
+                side: 3
+            },
+            "T":{
+                0:[[0,6,0],[6,6,6],[0,0,0]],
+                1:[[0,6,0],[0,6,6],[0,6,0]],
+                2:[[0,0,0],[6,6,6],[0,6,0]],
+                3:[[0,6,0],[6,6,0],[0,6,0]],
+                side: 3
+            },
+            "Z":{
+                0:[[7,7,0],[0,7,7],[0,0,0]],
+                1:[[0,0,7],[0,7,7],[0,7,0]],
+                2:[[0,0,0],[7,7,0],[0,7,7]],
+                3:[[0,7,0],[7,7,0],[7,0,0]],
+                side: 3
+            },
+        };
+
+        console.log(tetrominoes);
+
+        board.style.fontFamily = "monospace";
+        holdUI.style.fontFamily = "monospace";
+        nextUI.style.fontFamily = "monospace";
+
+
+        // save the falling one to an array?
+        let interval = 750;
+        let updateCounter = 0;
+        let score = 0;
+
+        const dropPoint=[0,3];
+        let topLeftcorner = [0,3];
+        let fallingType = "";
+        let fallingR = 0;
+
+        let gameRunning = true;
+
+        let tetrominoLoop = shuffle([0,1,2,3,4,5,6]);
+
+        function drawTetro(type){
+            let s = ``;
+            const tetro = tetrominoes[type][0];
+            for(let i=0;i<tetro.length;i++){
+                for(let j=0;j<tetro.length;j++){
+                    if(tetro[i][j]==0){
+                        s+=`   `;
+                    }
+                    else{
+                        s+=`[${tetro[i][j]}]`;
+                    }
+                }
+                s+=`<br>`;
+            }
+            nextUI.innerHTML=s;
+        }
+
+        function deepCopyArray(arr) {
+            return arr.map(row => Array.isArray(row) ? [...row] : row);
+        }
+
+        function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            let j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+        }
+
+        function getTetroTypeFromLoop(dic=tetrominoes){
+            const keys = Object.keys(dic);
+            if(tetrominoLoop.length==1){
+                tetrominoLoop=tetrominoLoop.concat(shuffle([0,1,2,3,4,5,6]));
+                console.log(tetrominoLoop);
+            }
+
+            const randomIndex = tetrominoLoop.shift();
+            drawTetro(keys[tetrominoLoop[0]]);
+            return keys[randomIndex];
+        }
+
+        function getRandomTetroType(dic=tetrominoes){
+            const keys = Object.keys(dic);
+            const randomIndex = Math.floor(Math.random() * keys.length);
+            // return keys[5];
+            return keys[randomIndex];
+        }
+
+        function filltoGrid(tetro,pos,x){
+            for(let i=0;i<tetro.length;i++){
+                for(let j=0;j<tetro[0].length;j++){
+                    if (tetro[i][j]!=0){
+                        x[i+pos[0]][j+pos[1]]=tetro[i][j];
+                    }
+                }
+            }
+        }
+
+        function dropRandom(){
+            const tetroType=getTetroTypeFromLoop(dic=tetrominoes);
+            topLeftcorner = [...dropPoint];
+            console.log(topLeftcorner);
+            fallingType = tetroType;
+            fallingR = 0;
+            const tetro = dic[tetroType][fallingR];
+            console.log(tetro);
+        }
+
+
+
+        function display(tetro=tetrominoes[fallingType][fallingR]){
+            let s = ``;
+            let i = 0;
+
+            // drawingGrid = a + falling
+            let drawing = deepCopyArray(a);
+
+            filltoGrid(tetro,topLeftcorner,drawing);
+
+            drawing.forEach(row => {
+                if(i<21){
+                    row.forEach(element => {
+                        if (element == 0) {
+                            s += `   `; // 3 spaces for each 0
+                        } else {
+                            s += `[${element}]`;
+                        }
+                    });
+                    s+=` ${i}<br>`; // Add <br> for line break
+                    i++;
+                }
+            });
+            s += `[-][-][-][-][-][-][-][-][-][-]<br>`;
+            board.innerHTML = s;
+        }
+
+
+        function checkCanFall(tetro=tetrominoes[fallingType][fallingR]){
+            for(let i=0;i<tetro.length;i++){
+                for(let j=0;j<tetro.length;j++){
+                    if(tetro[i][j]!=0 && i+topLeftcorner[0]>=20){
+                        return false;
+                    }
+                    if(tetro[i][j]!=0 && a[i+topLeftcorner[0]+1][j+topLeftcorner[1]]!=0){
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function checkCanGoLeft(tetro=tetrominoes[fallingType][fallingR]){
+            for(let i=0;i<tetro.length;i++){
+                for(let j=0;j<tetro.length;j++){
+                    if(tetro[i][j]!=0 && j+topLeftcorner[1]<=0){
+                        return false;
+                    }
+                    if(tetro[i][j]!=0 && a[i+topLeftcorner[0]][j+topLeftcorner[1]-1]!=0){
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function checkCanGoRight(tetro=tetrominoes[fallingType][fallingR]){
+            for(let i=0;i<tetro.length;i++){
+                for(let j=0;j<tetro.length;j++){
+                    if(tetro[i][j]!=0 && j+topLeftcorner[1]>=9){
+                        return false;
+                    }
+                    if(tetro[i][j]!=0 && a[i+topLeftcorner[0]][j+topLeftcorner[1]+1]!=0){
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function CanRotate(tetro=tetrominoes[fallingType][fallingR],R=fallingR,clockwise=true){
+            console.log(clockwise);
+            let R2=(clockwise)?(R+1)%4:(R+3)%4;
+            let tetro_r=tetrominoes[fallingType][R2]
+            for(let i=0;i<tetro_r.length;i++){
+                for(let j=0;j<tetro_r.length;j++){
+                    if(tetro_r[i][j]!=0 && (j+topLeftcorner[1]>=10 || j+topLeftcorner[1]<=-1 || i+topLeftcorner[0]>=21 || i+topLeftcorner[0]<=-1)){
+                        return false;
+                    }
+                    if(tetro_r[i][j]!=0 && a[i+topLeftcorner[0]][j+topLeftcorner[1]]!=0){
+                        return false;
+                    }
+                }
+            }
+
+            fallingR=R2;
+            return true;
+        }
+
+
+
+
+        function fall(){
+            if(checkCanFall()){
+                topLeftcorner[0]+=1;
+                // console.log(topLeftcorner);
+            }
+            display();
+        }
+
+        function update(){
+            updateCounter++;
+            if(updateCounter%40==0){
+                interval=(interval<=200)?200:interval-25;
+            }
+            if(gameRunning == true){
+                if(!checkCanFall()){
+                    filltoGrid(tetrominoes[fallingType][fallingR],topLeftcorner,a);
+                    clearRow();
+                    if(checkGameOver()){
+                        gameRunning = false;
+                        return;
+                    }
+                    else{
+                        dropRandom();
+                    }
+                }
+                fall();
+                display(tetrominoes[fallingType][fallingR]);
+                setTimeout(update, interval);
+            }
+        }
+
+
+
+        pause.addEventListener("click",() => {
+            gameRunning = !gameRunning;
+            if(gameRunning){
+                update();
+            }
+            console.log(gameRunning);
+        })
+
+
+
+        function goLeft(){
+            if(checkCanGoLeft()){
+                topLeftcorner[1]-=1;
+                // console.log(topLeftcorner);
+            }
+            display();
+        }
+
+        function goRight(){
+            if(checkCanGoRight()){
+                topLeftcorner[1]+=1;
+                // console.log(topLeftcorner);
+            }
+            display();
+        }
+
+        function goDown(){
+            if(checkCanFall()){
+                topLeftcorner[0]+=1;
+                // console.log(topLeftcorner);
+            }
+            display();
+        }
+
+        left.addEventListener("click",() => {
+            goLeft();
+        })
+        right.addEventListener("click",() => {
+            goRight();
+        })
+        down.addEventListener("click",() => {
+            goDown();
+        })
+
+
+
+        function Rotate(Rclockwise=true){
+            CanRotate(tetro=tetrominoes[fallingType][fallingR],R=fallingR,clockwise=Rclockwise);
+            display();
+        }
+
+        r_clockwise.addEventListener("click",() => {
+            Rotate(true);
+        })
+
+        r_counter.addEventListener("click",() => {
+            Rotate(false);
+        })
+
+        function checkRow(arr,i){
+            if(arr[i][0]==9){
+                return false;
+            }
+            for (let j=0;j<10;j++){
+                if(arr[i][j]==0){
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function clearRow(){
+            for (let i=0;i<21;i++){
+                if(checkRow(a,i)){
+                    score+=10;
+                    for (let j=0;j<10;j++){
+                        a[i][j]=0;
+                    }
+                    for (let x=i;x>0;x--){
+                        for(let y=0;y<10;y++){
+                            a[x][y]=a[x-1][y];
+                        }
+                    }
+                    displayScore();
+                }
+            }
+        }
+
+
+        function checkGameOver(){
+            for(let i=0;i<10;i++){
+                if(a[1][i]!=0){
+                    console.log("over");
+                    mask.classList.add("active");
+                    gameRunning = false;
+                    return true;
+                }
+            }
+        }
+
+        function restart(){
+            gameRunning = true;
+            a=[];
+            updateCounter=0;
+            interval=750;
+            a = new Array(21).fill().map(() => new Array(10).fill(0));
+            a.push(new Array(10).fill(9));
+            console.log(a);
+
+            dropRandom();
+            display();
+            update();
+        }
+
+        restartBtn.addEventListener("click",() => {
+            mask.classList.remove("active");
+            restart();
+        })
+
+        function displayScore(){
+            scoreDiv.innerHTML=`SCORE ${score}`;
+        }
+
+
+        function main(){
+            dropRandom();
+            console.log(fallingType);
+            display(tetrominoes[fallingType][fallingR]);
+            update();
+        }
+
+        main();
+
+
+        document.addEventListener('keydown', (event) => {
+            const pressedKey = event.key;
+
+            if (pressedKey === 'ArrowLeft') {
+                goLeft();
+            } else if (pressedKey === 'ArrowRight') {
+                goRight();
+            } else if (pressedKey === 'ArrowDown') {
+                goDown();
+            } else if (pressedKey === 'ArrowUp') {
+                Rotate(true);
+            } else if (pressedKey === 'Enter') {
+                Rotate(false);
+            }
+        });
+    </script>
+</body>
+</html>
